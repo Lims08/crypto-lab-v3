@@ -1,0 +1,1364 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Crypto Lab — Persistent Matrix Trader (Futures UI)</title>
+<style>
+:root{ --bg:#03060a; --panel:#071218; --neon:#00f2a0; --neon-2:#00d18a; --danger:#ff586e; --muted:#6f9b92; --text:#d8fff0; }
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#010204,#071218);font-family: ui-monospace, "Courier New", monospace;color:var(--text);overflow:hidden}
+.wrap{display:flex;gap:12px;padding:12px;height:100vh;box-sizing:border-box}
+.side{width:260px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,0.6);border:1px solid rgba(0,255,150,0.03);z-index:5}
+.logo{display:flex;align-items:center;gap:10px}
+.tag{background:#ff2b6d;padding:6px 8px;border-radius:8px;font-weight:800;font-size:12px}
+.title{font-size:14px;color:var(--neon);font-weight:900;letter-spacing:1.6px}
+.ticker-list{overflow:auto;flex:1;padding-right:4px;margin-top:6px}
+.tick{display:flex;justify-content:space-between;padding:10px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,0.02);cursor:pointer;border-left:3px solid transparent; transition: all .12s}
+.tick:hover{transform:translateX(6px)}
+.tick.active{border-left-color:rgba(0,255,150,0.12);box-shadow: inset 0 -20px 30px rgba(0,255,150,0.02)}
+.sym{font-weight:900;color:#bfffd8}
+.price-small{font-weight:800}
+.note{font-size:12px;color:var(--muted);padding-top:6px}
+.select{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:var(--neon);font-weight:800}
+.main{flex:1;display:flex;flex-direction:column;gap:12px;z-index:5}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.price-block{background:linear-gradient(180deg, rgba(0,0,0,0.18), rgba(255,255,255,0.02));padding:14px;border-radius:10px;min-width:260px;display:flex;flex-direction:column;gap:6px;border:1px solid rgba(0,255,150,0.03)}
+.big{font-size:28px;font-weight:900;color:var(--neon);text-shadow:0 6px 18px rgba(0,255,150,0.06)}
+.small{color:var(--muted)}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.control-group{display:flex;gap:8px;align-items:center}
+.input{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:var(--neon);font-weight:800;min-width:68px;text-align:center}
+.btn{padding:10px 14px;border-radius:8px;border:none;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+.btn-pump{background:linear-gradient(90deg,#00c57a,#00ff99);color:#012}
+.btn-dump{background:linear-gradient(90deg,#ff7b80,#ff4964);color:#120000}
+.btn-neutral{background:rgba(255,255,255,0.02);color:var(--neon);border:1px solid rgba(0,255,150,0.03)}
+.btn-hold{background:linear-gradient(90deg,#2fd7c4,#00d18a);color:#012}
+.panel{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));border-radius:10px;padding:12px;box-shadow:0 8px 30px rgba(0,0,0,0.6);border:1px solid rgba(0,255,150,0.02)}
+#chartCanvas{width:100%;height:420px;border-radius:8px;background:transparent;display:block;touch-action:none}
+.priceAxis{position:absolute;left:16px;top:120px;width:80px;color:var(--muted);font-size:12px;pointer-events:none}
+.bottom{display:flex;gap:12px;align-items:flex-start}
+.book{width:340px;padding:10px;border-radius:10px;min-height:160px;background:linear-gradient(180deg, rgba(0,0,0,0.18), rgba(0,0,0,0.06));border:1px solid rgba(255,255,255,0.02)}
+.book h3{margin:0 0 8px 0;color:var(--muted);font-size:13px}
+.row{display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px;margin-bottom:6px}
+.ask{color:#ff9aa2}
+.bid{color:#8ef5c7}
+.log{flex:1;padding:10px;border-radius:10px;min-height:160px;background:linear-gradient(180deg, rgba(0,0,0,0.12), rgba(0,0,0,0.02));color:var(--muted);font-size:13px;overflow:auto}
+.popup{position:fixed;padding:10px 14px;border-radius:8px;background:rgba(0,255,150,0.06);border:1px solid rgba(0,255,150,0.12);color:var(--neon);box-shadow:0 8px 30px rgba(0,255,150,0.03);z-index:40;animation:popupAnim 5s ease-in-out}
+@keyframes popupAnim {0%{opacity:0;transform:translateY(10px)}10%{opacity:1;transform:translateY(0)}90%{opacity:1}100%{opacity:0;transform:translateY(10px)}}
+.timeframe {background:transparent;border:1px solid rgba(255,255,255,0.03);padding:6px;border-radius:6px;color:var(--neon);cursor:pointer}
+.fullBtn{padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);color:var(--neon)}
+.legend { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--muted); }
+.legend .dot { width:10px;height:10px;border-radius:2px; }
+.matrix-hint { font-size:11px;color:#86dfc6;opacity:0.9 }
+.trade-panel{display:flex;gap:10px;align-items:center;margin-top:10px}
+.trade-panel .panel{flex:1}
+.trade-row{display:flex;gap:8px;align-items:center}
+.small-muted{font-size:12px;color:var(--muted)}
+.posBox{background:rgba(0,0,0,0.12);padding:10px;border-radius:8px;color:var(--muted)}
+.priceLabel{font-size:12px;color:var(--muted)}
+.axisLabel{font-size:12px;color:#88f6c9}
+.user-info { display: flex; align-items: center; gap: 10px; background: rgba(0,255,150,0.03); padding: 8px; border-radius: 8px; margin-top: 10px; }
+.user-avatar { width: 32px; height: 32px; background: var(--neon-2); border-radius: 50%; border: 2px solid var(--neon); background-image: linear-gradient(45deg, var(--neon), var(--neon-2)); }
+.user-details { display: flex; flex-direction: column; }
+.username { font-weight: 900; color: var(--text); }
+.logout-btn { font-size: 11px; color: var(--danger); text-decoration: none; font-weight: 700; cursor: pointer; }
+.logout-btn:hover { text-decoration: underline; }
+.positions-panel { max-height: 150px; overflow:auto; color:var(--muted); font-size:13px; }
+.pos-row { display:flex; justify-content:space-between; padding:4px 2px; border-bottom:1px solid rgba(255,255,255,0.02); }
+.pos-row .sym { font-weight:900; color:var(--text); }
+.pos-row .side-long { color:var(--neon-2); }
+.pos-row .side-short { color:var(--danger); }
+.pos-row .pnl-profit { color:var(--neon); }
+.pos-row .pnl-loss { color:var(--danger); }
+/* **** MODIFICATION : Remplacement de l'ancienne règle @media **** */
+@media (max-width: 900px) {
+  /* Permet de scroller verticalement sur la page */
+  html, body {
+    overflow-y: auto;
+    overflow-x: hidden;
+    height: auto;
+  }
+  
+  /* Change la disposition principale de côté à empilée */
+  .wrap {
+    flex-direction: column;
+    padding: 8px;
+    height: auto; /* Permet à la page de s'allonger */
+  }
+
+  /* La sidebar (panneau de gauche) prend 100% de la largeur */
+  .side {
+    width: 100%;
+    box-sizing: border-box; /* Important pour que le padding soit inclus */
+    flex-direction: column; /* Reste en colonne ! */
+    flex: 0 0 auto; /* Ne grandit pas, ne rétrécit pas */
+    height: auto;
+    overflow: visible; /* Annule le overflow:auto de l'ancienne règle */
+  }
+
+  /* La liste des cryptos devient une ligne qui scrolle horizontalement */
+  .ticker-list {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto; /* Permet le scroll horizontal */
+    overflow-y: hidden;
+    padding-bottom: 10px; /* Espace pour la scrollbar */
+    flex: 1 0 auto; /* Ne grandit pas */
+  }
+  .tick {
+    min-width: 130px; /* Donne une largeur fixe à chaque crypto */
+  }
+
+  /* Le panneau du haut (prix + admin) s'empile */
+  .topbar {
+    flex-direction: column;
+    align-items: stretch; /* Les enfants prennent 100% de largeur */
+  }
+  .price-block {
+    min-width: 100%; /* Prend toute la largeur */
+    box-sizing: border-box;
+  }
+  .controls {
+    justify-content: center; /* Centre les boutons admin */
+  }
+
+  /* Le panneau de trade (gros panneau) s'empile aussi */
+  .trade-panel {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .trade-panel .panel {
+    width: 100%;
+    box-sizing: border-box; /* Important pour le padding */
+  }
+  /* Empile les champs SL/TP */
+  .trade-panel .panel > div:last-child {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+  .trade-panel .panel > div:last-child > div {
+    text-align: left !important;
+    margin-top: 8px;
+  }
+
+  /* Le panneau du bas (order book + log) s'empile */
+  .bottom {
+    flex-direction: column;
+  }
+  .book, .log {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  
+  /* Réduit la hauteur du graphique */
+  #chartCanvas {
+    height: 380px;
+  }
+
+  /* On cache l'axe des Y qui prend de la place */
+  .priceAxis {
+    display: none;
+  }
+}
+/* *************************************************************** */
+
+/* ▼▼▼ AJOUT CSS POUR LE MODAL D'ACCUEIL ▼▼▼ */
+#matrixAuthModal .auth-content { 
+  width: 100%; 
+  text-align: center; 
+  box-sizing: border-box;
+}
+#matrixAuthModal .auth-link {
+  font-size: 12px;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-block;
+  margin-top: 5px;
+}
+#matrixAuthModal .auth-link:hover { 
+  color: var(--neon); 
+}
+/* ▲▲▲ FIN DE L'AJOUT CSS ▲▲▲ */
+</style>
+</head>
+<body>
+<canvas id="matrixBG" style="position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;opacity:0.22"></canvas>
+<div class="wrap" style="position:relative;z-index:5">
+  <div class="side panel">
+    <div class="logo"><div class="tag">CRYPTO LAB$</div><div class="title">LE MARCHE EST DISPONIBLE DEPUIS LE 31.10.25</div></div>
+    <div>
+      <select id="topSelect" class="select"></select>
+      <div style="height:6px"></div>
+      <div class="matrix-hint">Mode : online — données serveur cryptolab$</div>
+    </div>
+    <div id="userInfo" class="user-info" style="display:none;">
+      <div class="user-avatar"></div>
+      <div class="user-details">
+        <div id="usernameLabel" class="username">---</div>
+        <a id="logoutBtn" class="logout-btn">Déconnexion</a>
+      </div>
+    </div>
+    <div class="ticker-list" id="tickerList"></div>
+    
+    <h3 style="margin: 8px 0 4px 0; color:var(--muted); font-size:13px;">🏆 Leaderboard 🏆</h3>
+    <div id="leaderboardPanel" style="font-size:12px; color:var(--muted); opacity:0.8;">
+      </div>
+    <div class="note">LE TOP 3 de chaque dernier jour du mois est récompensé.</div>
+    <div class="note">CODED. — Lim$. CryptoLAB$ est un marché virtuel, ou chaque coin à sa chance et n'est pas influencer par la dominance d'autre cryptomonnaie. Cela a permet a chacun d'avoir sa chance et une réel valeur du projet.</div>
+  </div>
+  <div class="main">
+    <div class="topbar">
+      <div class="price-block panel" style="position:relative;">
+        <div id="symLabel" class="small">---</div>
+        <div id="priceNow" class="big">— USD</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div><span id="pctChange" class="small">—</span> • <span id="lastUpdate" class="small">—</span></div>
+          <div class="legend"><div class="dot" style="background:#00d28a"></div><div>Bull</div><div class="dot" style="background:#ff6b78"></div><div>Bear</div></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        
+        <div id="adminControls" class="controls" style="display: none; flex-wrap:wrap; max-width:500px;">
+          <div class="control-group">
+            <input id="inputPercent" class="input" type="number" step="0.1" placeholder="% (ex: 5)" value="6" />
+            <input id="inputDuration" class="input" type="number" step="1" placeholder="durée s" value="8" />
+          </div>
+          <button id="pumpBtn" class="btn btn-pump">PUMP ▲</button>
+          <button id="dumpBtn" class="btn btn-dump">DUMP ▼</button>
+          <button id="holdBtn" class="btn btn-hold">HOLD</button>
+          <button id="resetBtn" class="btn btn-neutral">Reset</button>
+          <button id="fullBtn" class="fullBtn">📈 Full view</button>
+          
+          <div class="control-group" style="width:100%; margin-top: 6px;">
+            <input id="adminAnnounceInput" class="input" type="text" placeholder="Message broadcast..." style="flex:1; min-width: 200px;" />
+            <button id="adminAnnounceBtn" class="btn btn-neutral">Envoyer</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <div class="panel" style="position:relative;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px">
+        <div>
+          <label class="small">Timeframe</label>
+          <select id="timeframe" class="timeframe">
+            <option value="10">10s</option>
+            <option value="60">1m</option>
+            <option value="900">15m</option>
+            <option value="3600">1h</option>
+            <option value="14400">4h</option>
+            <option value="86400">1d</option>
+            <option value="604800" selected>1w</option>
+            <option value="2592000">1m</option>
+          </select>
+        </div>
+        <div class="small">Astuce: molette = zoom, drag = pan, double-tap = fullscreen</div>
+      </div>
+      <div style="position:relative;">
+        <canvas id="chartCanvas"></canvas>
+        <div class="priceAxis" id="priceAxis"></div>
+      </div>
+      
+      <div class="trade-panel">
+        <div class="panel" style="flex:1">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div>
+              <div class="small-muted">Solde (USDT)</div>
+              <div id="balance" class="big">—</div>
+            </div>
+            <div style="text-align:right">
+              <div class="small-muted">Équité</div>
+              <div id="equity" class="big">—</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select id="sideSel" class="timeframe">
+              <option value="long">Long</option>
+              <option value="short">Short</option>
+            </select>
+            <input id="sizeInput" class="input" type="number" placeholder="Taille (USDT)" value="100" />
+            <select id="levSel" class="timeframe">
+              <option>1</option><option>2</option><option>5</option><option>10</option><option>25</option><option>50</option><option>75</option><option selected>100</option><option>125</option>
+            </select>
+            <button id="openBtn" class="btn btn-pump">OPEN</button>
+            <button id="closeBtn" class="btn btn-dump">CLOSE</button>
+          </div>
+          
+          <hr style="opacity:0.06;margin:8px 0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <div class="small-muted">Positions Ouvertes</div>
+          </div>
+          <div id="positionsPanel" class="positions-panel">
+             <div>Aucune position ouverte.</div>
+          </div>
+
+          <hr style="opacity:0.06;margin:8px 0">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <div style="display:flex;flex-direction:column">
+              <label class="small-muted">Stop Loss</label>
+              <div class="trade-row">
+                <select id="slMode" class="timeframe"><option value="abs">$</option><option value="pct">%</option></select>
+                <input id="slVal" class="input" type="number" placeholder="valeur" />
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column">
+              <label class="small-muted">Take Profit</label>
+              <div class="trade-row">
+                <select id="tpMode" class="timeframe"><option value="abs">$</option><option value="pct">%</option></select>
+                <input id="tpVal" class="input" type="number" placeholder="valeur" />
+              </div>
+            </div>
+            <div style="flex:1;text-align:right">
+              <div class="small-muted">Liquidation & details</div>
+              <div id="liqInfoGlobal" class="small-muted">Liq. (symbole actuel): —</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="width:320px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div class="small-muted">Historique Trades</div>
+            <button id="clearHistory" class="fullBtn">Clear</button>
+          </div>
+          <div id="tradeHistory" style="max-height:150px;overflow:auto;color:var(--muted);font-size:13px"></div>
+        </div>
+      </div>
+
+    </div>
+    <div class="bottom">
+      <div class="book panel">
+        <h3>Order Book (factice)</h3>
+        <div id="orderBook"></div>
+      </div>
+      <div class="log panel" id="logArea"></div>
+    </div>
+  </div>
+</div>
+<script>
+/* ------------------ Persistent Matrix Crypto Lab with Futures-like UI ------------------ */
+/* STORAGE */
+const STORAGE_KEY = 'crypto_lab_futures_v3';
+/* TICK */
+const TICK_MS = 1000;
+const TAKER_FEE = 0.0004; // 0.04% de frais sur Taker
+
+const SYMBOLS_DEF = [
+  {sym:'BTC', base:106000},
+  {sym:'ETH', base:3650},
+  {sym:'BNB', base:1115},
+  {sym:'SOL', base:200},
+  {sym:'XRP', base:0.72},
+  {sym:'ADA', base:0.41},
+  {sym:'DOGE', base:0.089},
+  {sym:'AVAX', base:25},
+  {sym:'DOT', base:6.5},
+  {sym:'LTC', base:74},
+  {sym:'LINK', base:12.6},
+  {sym:'MATIC', base:0.98},
+  {sym:'TRX', base:0.09},
+  {sym:'ATOM', base:9.5},
+  {sym:'TON', base:2.9},
+  {sym:'NEAR', base:3.8},
+  {sym:'SHIB', base:0.000007},
+  {sym:'ASTER', base:0.87},     
+  {sym:'PUMP', base:0.004}    
+];
+
+/* runtime */
+let state = {};
+let current = SYMBOLS_DEF[0].sym;
+let chartState = {zoom:1, offset:0};
+let user = { balance: null, equity: null };
+let positions = [];
+let trades = [];
+/* UI refs */
+const tickerList = document.getElementById('tickerList');
+const topSelect = document.getElementById('topSelect');
+const priceNow = document.getElementById('priceNow');
+const symLabel = document.getElementById('symLabel');
+const pctChange = document.getElementById('pctChange');
+const lastUpdateEl = document.getElementById('lastUpdate');
+const orderBookEl = document.getElementById('orderBook');
+const logArea = document.getElementById('logArea');
+const inputPercent = document.getElementById('inputPercent');
+const inputDuration = document.getElementById('inputDuration');
+const pumpBtn = document.getElementById('pumpBtn');
+const dumpBtn = document.getElementById('dumpBtn');
+const holdBtn = document.getElementById('holdBtn');
+const resetBtn = document.getElementById('resetBtn');
+const fullBtn = document.getElementById('fullBtn');
+const timeframeSel = document.getElementById('timeframe');
+const canvas = document.getElementById('chartCanvas');
+const ctx = canvas.getContext('2d');
+const balanceEl = document.getElementById('balance');
+const equityEl = document.getElementById('equity');
+const sideSel = document.getElementById('sideSel');
+const sizeInput = document.getElementById('sizeInput');
+const levSel = document.getElementById('levSel');
+const openBtn = document.getElementById('openBtn');
+const closeBtn = document.getElementById('closeBtn');
+const positionsPanel = document.getElementById('positionsPanel');
+const liqInfoGlobalEl = document.getElementById('liqInfoGlobal');
+const tradeHistoryEl = document.getElementById('tradeHistory');
+const clearHistoryBtn = document.getElementById('clearHistory');
+const priceAxisEl = document.getElementById('priceAxis');
+const slMode = document.getElementById('slMode');
+const slVal = document.getElementById('slVal');
+const tpMode = document.getElementById('tpMode');
+const tpVal = document.getElementById('tpVal');
+const adminAnnounceBtn = document.getElementById('adminAnnounceBtn');
+const adminAnnounceInput = document.getElementById('adminAnnounceInput');
+
+/* matrix background */
+const mCanvas = document.getElementById('matrixBG');
+const mctx = mCanvas.getContext('2d');
+function resizeMatrix(){ mCanvas.width = window.innerWidth; mCanvas.height = window.innerHeight; }
+resizeMatrix(); window.addEventListener('resize', ()=>{ resizeMatrix(); drawChart(); });
+const letters = "01#&%*+-:=<>abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+let cols = Math.floor(window.innerWidth / 12);
+let drops = new Array(cols).fill(1);
+function drawMatrix(){ const w = mCanvas.width, h = mCanvas.height; mctx.fillStyle = 'rgba(0,0,0,0.08)'; mctx.fillRect(0,0,w,h); mctx.fillStyle = 'rgba(0,255,140,0.12)'; mctx.font = '12px monospace'; for(let i=0;i<drops.length;i++){ const text = letters.charAt(Math.floor(Math.random()*letters.length)); mctx.fillText(text, i*12, drops[i]*14); if (drops[i]*14 > h && Math.random() > 0.975) drops[i]=0; drops[i]++; } }
+setInterval(drawMatrix, 60);
+/* helpers */
+function now(){ return Date.now(); }
+function fmtPrice(v){ if (Math.abs(v) >= 1000) return Math.round(v).toLocaleString(); if (v>=1) return Number(v).toFixed(6).replace(/\.?0+$/,''); return Number(v).toFixed(8); }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function saveAll(){ try{ const payload = {time: now(), state, current, chartState, user, positions, trades}; localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch(e){ console.warn('save fail', e); } }
+
+/* loadAll (modifié pour ignorer state) */
+function loadAll(){ 
+  try{ 
+    const raw = localStorage.getItem(STORAGE_KEY); 
+    if (!raw) return false; 
+    const p = JSON.parse(raw); 
+    if (!p) return false; 
+    
+    console.log("Chargement depuis localStorage... (Historique marché ignoré)");
+    current = p.current || current; 
+    chartState = p.chartState || chartState; 
+    user = p.user || user; 
+    positions = p.positions || []; 
+    trades = p.trades || []; 
+
+    for(const s of SYMBOLS_DEF){ 
+      initSymbol(s, true); 
+    }
+    return true; 
+  } catch(e){ console.warn('load fail', e); return false; } 
+}
+
+/* initSymbol (modifié pour être vide) */
+function initSymbol(desc, skipSave){
+  state[desc.sym] = { 
+    price: desc.base, 
+    bid: desc.base, 
+    ask: desc.base, 
+    base: desc.base, 
+    history: [], // L'historique commence VIDE (sera rempli par le serveur)
+    activePump: null, 
+    pump: 0, 
+    hold: false 
+  };
+}
+
+/* load or init */
+if (!loadAll()){
+  console.log("Aucun état local trouvé. Initialisation des symboles (sans historique)...");
+  for(const s of SYMBOLS_DEF) initSymbol(s, true); 
+  
+  // **** MODIFIÉ : Solde de départ 100 ****
+  user.balance = 100;
+  user.equity = 100;
+  
+  saveAll(); 
+}
+
+/* UI renderers */
+function renderTickers(){ tickerList.innerHTML=''; SYMBOLS_DEF.forEach(s=>{ const st = state[s.sym]; if (!st) return; const div = document.createElement('div'); div.className = 'tick' + (s.sym===current ? ' active':''); const ch = computeChange(st); div.innerHTML = `<div><div class="sym">${s.sym}</div><div class="small">${ch}</div></div><div class="price-small">${fmtPrice(st.price)}</div>`; div.onclick = ()=> selectSym(s.sym); tickerList.appendChild(div); }); }
+function renderTopSelect(){ topSelect.innerHTML=''; SYMBOLS_DEF.forEach(s=>{ const o = document.createElement('option'); o.value = s.sym; o.textContent = s.sym; topSelect.appendChild(o); }); topSelect.value = current; topSelect.onchange = ()=> selectSym(topSelect.value); }
+function computeChange(st){ if(!st || !st.history || !st.history.length) return '—'; const first = st.history[0].v; const val = ((st.price - first)/first)*100; return (val>=0?'+':'') + val.toFixed(2) + '%'; }
+function selectSym(sym){ current = sym; topSelect.value = sym; updateHeader(); renderTickers(); drawChart(); generateOrderBook(); }
+/* simulation step (désactivé) */
+function step(){
+  // CETTE FONCTION EST DÉSACTIVÉE PAR LE SCRIPT D'INJECTION WS
+}
+
+/* Fonctions Admin (parlent au WebSocket) */
+function doPumpManual(sym, percentInput, durationSec){
+  if (window.sendAdminAction) {
+    window.sendAdminAction({ action: 'pump', sym: sym, percent: percentInput, duration: durationSec });
+    log(`ADMIN: Ordre PUMP/DUMP envoyé (${sym}, ${percentInput}%, ${durationSec}s)`);
+  } else {
+    log('Erreur: sendAdminAction non disponible.');
+  }
+}
+function toggleHold(sym){ 
+  if (window.sendAdminAction) {
+    window.sendAdminAction({ action: 'toggle_hold', sym: sym });
+    log(`ADMIN: Ordre HOLD envoyé (${sym})`);
+  } else {
+    log('Erreur: sendAdminAction non disponible.');
+  }
+}
+function resetSym(sym){ 
+  if (window.sendAdminAction) {
+    window.sendAdminAction({ action: 'reset', sym: sym });
+    log(`ADMIN: Ordre RESET envoyé (${sym})`);
+  } else {
+    log('Erreur: sendAdminAction non disponible.');
+  }
+}
+/* Order book (basé sur bid/ask) */
+function generateOrderBook(){ 
+  const st = state[current]; 
+  if (!st || !st.bid || !st.ask) return;
+  const mid = st.price; 
+  const ask = st.ask;
+  const bid = st.bid;
+  
+  orderBookEl.innerHTML=''; 
+  
+  const asks = [];
+  for(let i=8;i>=1;i--){ 
+      const price = +(ask * (1 + 0.0002*i + Math.random()*0.0001)); 
+      asks.push(`<div class="row ask"><div>${(Math.random()*8+0.2).toFixed(3)}</div><div>${fmtPrice(price)}</div></div>`);
+  }
+  orderBookEl.innerHTML += asks.join('');
+  
+  orderBookEl.innerHTML += `<div class="row" style="justify-content:center; color:var(--neon); font-weight:900;">${fmtPrice(mid)}</div>`;
+  
+  for(let i=1;i<=8;i++){ 
+      const price = +(bid * (1 - 0.0002*i - Math.random()*0.0001)); 
+      orderBookEl.innerHTML += `<div class="row bid"><div>${(Math.random()*8+0.2).toFixed(3)}</div><div>${fmtPrice(price)}</div></div>`; 
+  }
+}
+
+/* popups & logs */
+function log(txt){ const t = new Date().toLocaleTimeString(); logArea.innerHTML = `<div>[${t}] ${txt}</div>` + logArea.innerHTML; }
+function popup(msg){ const d = document.createElement('div'); d.className='popup'; d.style.top = `${20 + Math.random()*180}px`; d.style.left = `${20 + Math.random()*(window.innerWidth-360)}px`; d.textContent = msg; document.body.appendChild(d); setTimeout(()=> d.remove(), 5000); }
+function fakeTradePopup(sym, type, frac){ const st = state[sym]; const size = (Math.random()*5+0.001).toFixed(4); const text = `${type} ${size} ${sym} @ ${fmtPrice(st.price)} USD`; popup(text); log(text); }
+/* candles (basé sur st.history, qui vient du serveur) */
+function computeCandles(sym, candleSeconds){
+  if (!state[sym] || !state[sym].history) return [];
+  const samples = state[sym].history.slice(); 
+  if (!samples.length) return [];
+  
+  const candles = []; let cur = null;
+  for(let i=0;i<samples.length;i++){
+    const s = samples[i]; 
+    if (!s || typeof s.t === 'undefined' || typeof s.v === 'undefined') continue;
+    const bucket = Math.floor(s.t / 1000 / candleSeconds);
+    if (!cur || cur.bucket !== bucket){
+      if (cur) candles.push(cur);
+      cur = {bucket, open: s.v, high: s.v, low: s.v, close: s.v, t: s.t};
+    } else {
+      cur.high = Math.max(cur.high, s.v);
+      cur.low = Math.min(cur.low, s.v);
+      cur.close = s.v;
+    }
+  }
+  if (cur) candles.push(cur);
+  return candles;
+}
+/* chart draw, with price axis & position markers */
+function resizeCanvas(){ const ratio = window.devicePixelRatio || 1; const rect = canvas.getBoundingClientRect(); canvas.width = Math.floor(rect.width * ratio); canvas.height = Math.floor(rect.height * ratio); ctx.setTransform(ratio,0,0,ratio,0,0); }
+function drawChart(){
+  resizeCanvas(); ctx.clearRect(0,0,canvas.width,canvas.height);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  ctx.fillStyle = '#061116'; roundRect(ctx,0,0,W,H,8); ctx.fill();
+  const candleSeconds = Number(timeframeSel.value);
+  const candles = computeCandles(current, candleSeconds);
+  let vis = candles.slice();
+  const total = vis.length;
+  
+  if (total === 0) {
+     ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.font = '14px monospace'; ctx.textAlign = 'center';
+     ctx.fillText('En attente de l\'historique du serveur...', W/2, H/2);
+     return;
+  }
+  const maxVisible = Math.max(6, Math.floor((total) / Math.max(1, chartState.zoom)));
+  const startIndex = Math.max(0, total - maxVisible - chartState.offset);
+  vis = vis.slice(startIndex, startIndex + maxVisible);
+  if (!vis.length){
+    vis = [ {open: state[current].price, high:state[current].price, low:state[current].price, close:state[current].price, t: Date.now()} ];
+  }
+  const vals = vis.flatMap(c=>[c.high,c.low]);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const pad = (max-min)*0.08 || max*0.02;
+  const yMin = min - pad, yMax = max + pad;
+  const margin = 12;
+  const plotW = W - margin*2, plotH = H - margin*2;
+  const cw = plotW / vis.length * 0.72; const gap = (plotW / vis.length) * 0.28;
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth = 1;
+  const gx = 4; for(let i=0;i<=gx;i++){ const y = margin + i*(plotH/gx); ctx.beginPath(); ctx.moveTo(margin,y); ctx.lineTo(W-margin,y); ctx.stroke(); }
+  for(let i=0;i<vis.length;i++){
+    const c = vis[i]; const x = margin + i*(cw+gap);
+    const yOpen = margin + (1 - (c.open - yMin)/(yMax - yMin)) * plotH;
+    const yClose = margin + (1 - (c.close - yMin)/(yMax - yMin)) * plotH;
+    const yHigh = margin + (1 - (c.high - yMin)/(yMax - yMin)) * plotH;
+    const yLow = margin + (1 - (c.low - yMin)/(yMax - yMin)) * plotH;
+    ctx.strokeStyle = '#0f6'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + cw/2, yHigh); ctx.lineTo(x + cw/2, yLow); ctx.stroke();
+    const up = c.close >= c.open;
+    ctx.fillStyle = up ? 'rgba(0,240,160,0.95)' : 'rgba(255,90,110,0.95)';
+    ctx.strokeStyle = up ? '#00d28a' : '#ff6b78';
+    const top = Math.min(yOpen,yClose); const h = Math.max(2, Math.abs(yClose-yOpen));
+    ctx.fillRect(x, top, cw, h); ctx.strokeRect(x, top, cw, h);
+  }
+  const lastC = vis[vis.length-1]; 
+  if (lastC) {
+    const lastPrice = lastC.close;
+    const lastY = margin + (1 - (lastPrice - yMin)/(yMax - yMin)) * plotH;
+    ctx.fillStyle = '#001d14'; ctx.fillRect(W - 120, lastY - 14, 110, 28);
+    ctx.fillStyle = '#bfffd8'; ctx.font = '13px monospace'; ctx.textAlign = 'right'; ctx.fillText(fmtPrice(lastPrice), W - 18, lastY + 6);
+  }
+  drawPriceAxis(yMin, yMax, margin, plotH);
+  drawPositionMarkers(yMin, yMax, margin, plotH);
+}
+/* draw left axis ticks */
+function drawPriceAxis(yMin, yMax, margin, plotH){
+  priceAxisEl.innerHTML = '';
+  const steps = 8;
+  for(let i=0;i<=steps;i++){
+    const ratio = i/steps;
+    const price = yMax - ratio*(yMax - yMin);
+    const y = margin + ratio*plotH - 8;
+    const div = document.createElement('div');
+    div.style.position='absolute'; div.style.top=`${y}px`; div.style.left='0'; div.style.width='100%'; div.style.height='16px';
+    div.style.display='flex'; div.style.alignItems='center'; div.style.justifyContent='flex-start';
+    div.innerHTML = `<div class="axisLabel" style="padding-left:6px">${fmtPrice(price)}</div>`;
+    priceAxisEl.appendChild(div);
+  }
+}
+/* draw pos markers */
+function drawPositionMarkers(yMin, yMax, margin, plotH){
+  const pos = positions.find(p=>p.sym===current);
+  if (!pos) return;
+  const entry = pos.entry;
+  function yFromPrice(p){ return margin + (1 - (p - yMin)/(yMax - yMin)) * plotH; }
+  const ye = yFromPrice(entry);
+  const st = state[current]; 
+  if (!st || !st.bid || !st.ask) return;
+  
+  const exitPrice = (pos.side === 'long') ? st.bid : st.ask;
+  const direction = pos.side==='long'?1:-1;
+  const pnlGross = pos.notional * direction * ((exitPrice - entry)/entry);
+  const fee = pos.notional * TAKER_FEE;
+  const pnl = pnlGross - fee;
+
+  ctx.strokeStyle = pnl >=0 ? '#00ff9a' : '#ff586e'; 
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, ye); ctx.lineTo(canvas.clientWidth, ye); ctx.stroke();
+  ctx.fillStyle = '#001d14'; 
+  ctx.fillRect(8, ye - 14, 160, 22);
+  ctx.fillStyle = pnl >=0 ? '#00ff9a' : '#ff586e';
+  ctx.font = '12px monospace'; ctx.textAlign = 'left'; 
+  ctx.fillText(`ENTRY ${fmtPrice(entry)} P&L ${pnl.toFixed(2)} USDT`, 12, ye + 4);
+  if (pos.sl !== undefined && pos.sl !== null){
+    const ys = yFromPrice(pos.sl);
+    ctx.strokeStyle = '#ff8f98'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, ys); ctx.lineTo(canvas.clientWidth, ys); ctx.stroke();
+    ctx.fillStyle = '#0b0b0b'; ctx.fillRect(canvas.clientWidth - 160, ys - 14, 150, 22);
+    ctx.fillStyle = '#ffb6b6'; ctx.font = '12px monospace'; ctx.textAlign = 'right';
+    ctx.fillText(`SL ${fmtPrice(pos.sl)}`, canvas.clientWidth - 12, ys + 4);
+  }
+  if (pos.tp !== undefined && pos.tp !== null){
+    const yt = yFromPrice(pos.tp);
+    ctx.strokeStyle = '#78baff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, yt); ctx.lineTo(canvas.clientWidth, yt); ctx.stroke();
+    ctx.fillStyle = '#0b0b0b'; ctx.fillRect(canvas.clientWidth - 160, yt - 14, 150, 22);
+    ctx.fillStyle = '#bfe4ff'; ctx.font = '12px monospace'; ctx.textAlign = 'right';
+    ctx.fillText(`TP ${fmtPrice(pos.tp)}`, canvas.clientWidth - 12, yt + 4);
+  }
+}
+/* draw rounded rect */
+function roundRect(ctx,x,y,w,h,r){ if (w<2*r) r=w/2; if (h<2*r) r=h/2; ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+/* zoom/pan/fullscreen */
+let isDragging=false, dragStartX=0, dragStartOffset=0;
+canvas.addEventListener('pointerdown',(e)=>{ isDragging=true; dragStartX=e.clientX; dragStartOffset=chartState.offset; });
+window.addEventListener('pointerup',()=> isDragging=false);
+canvas.addEventListener('pointermove',(e)=>{ if(!isDragging) return; const dx = e.clientX - dragStartX; chartState.offset = Math.max(0, Math.round(dragStartOffset - dx/30)); drawChart(); });
+canvas.addEventListener('wheel',(e)=>{ e.preventDefault(); if (e.deltaY < 0) chartState.zoom = Math.max(1, chartState.zoom*0.9); else chartState.zoom = Math.min(8, chartState.zoom*1.1); drawChart(); });
+let lastTap=0; canvas.addEventListener('touchend',()=>{ const nowt = Date.now(); if (nowt - lastTap < 300){ if (!document.fullscreenElement) canvas.requestFullscreen().catch(()=>{}); else document.exitFullscreen().catch(()=>{}); } lastTap = nowt; });
+
+/* openPosition (avec Bid/Ask et Frais) */
+function calcLiquidation(entry, lev, side){
+  if (lev <= 1) return null;
+  return side === 'long' ? entry * (1 - 1/lev) : entry * (1 + 1/lev);
+}
+function openPosition(){
+  const side = sideSel.value;
+  const size = Number(sizeInput.value);
+  const lev = Number(levSel.value);
+  if (!size || size <= 0){ alert('Taille invalide'); return; }
+  const st = state[current];
+  if (!st || !st.bid || !st.ask) return alert("Marché non initialisé (bid/ask manquant)");
+  
+  const entry = (side === 'long') ? st.ask : st.bid;
+  const margin = size;
+  const notional = margin * lev;
+  const fee = notional * TAKER_FEE;
+  if (margin + fee > user.balance + 1e-9){ alert('Solde insuffisant pour la marge + frais'); return; }
+
+  let slAbs = null, tpAbs = null;
+  if (slVal.value){
+    if (slMode.value === 'abs') slAbs = Number(slVal.value);
+    else slAbs = (slVal.value/100) ? (side==='long' ? entry * (1 - Number(slVal.value)/100) : entry * (1 + Number(slVal.value)/100)) : null;
+  }
+  if (tpVal.value){
+    if (tpMode.value === 'abs') tpAbs = Number(tpVal.value);
+    else tpAbs = (tpVal.value/100) ? (side==='long' ? entry * (1 + Number(tpVal.value)/100) : entry * (1 - Number(tpVal.value)/100)) : null;
+  }
+  
+  user.balance -= (margin + fee); 
+  
+  const pos = {
+    id: 'pos_'+Date.now(),
+    sym: current,
+    side,
+    size: margin,
+    lev,
+    entry,
+    notional,
+    margin,
+    openAt: now(),
+    sl: slAbs,
+    tp: tpAbs
+  };
+  positions.push(pos);
+  
+  // **** AJOUT : Synchronise avec le serveur ****
+  if(window.syncUserToServer) window.syncUserToServer();
+  
+  log(`OPEN ${side.toUpperCase()} ${current} size ${margin} USDT lev ${lev} entry ${fmtPrice(entry)} Fee: ${fee.toFixed(4)} USDT`);
+  saveAll(); updatePositions(); updateUIBalance(); 
+}
+openBtn.addEventListener('click', openPosition);
+
+/* closePosition (avec Bid/Ask et Frais) */
+function closePosition(){
+  const idx = positions.map(p=>p.sym).lastIndexOf(current);
+  if (idx === -1){ alert('Pas de position sur ce symbole'); return; }
+  const pos = positions.splice(idx,1)[0];
+  const st = state[pos.sym]; 
+  if (!st || !st.bid || !st.ask) return;
+  
+  const exit = (pos.side === 'long') ? st.bid : st.ask;
+  const direction = pos.side === 'long' ? 1 : -1;
+  const pnlGross = pos.notional * direction * ((exit - pos.entry)/pos.entry);
+  const fee = pos.notional * TAKER_FEE;
+  const pnl = pnlGross - fee; 
+  
+  user.balance += pos.margin + pnl;
+  trades.push({...pos, exit, pnl, closedAt: now(), note: `(Fee: ${fee.toFixed(4)})`});
+  
+  // **** AJOUT : Synchronise avec le serveur ****
+  if(window.syncUserToServer) window.syncUserToServer();
+  
+  log(`CLOSE ${pos.side.toUpperCase()} ${pos.sym} entry ${fmtPrice(pos.entry)} exit ${fmtPrice(exit)} pnl ${pnl.toFixed(2)} USDT (Gross: ${pnlGross.toFixed(2)}, Fee: ${fee.toFixed(4)})`);
+  saveAll(); updatePositions(); updateUIBalance(); renderTradeHistory();
+}
+closeBtn.addEventListener('click', closePosition);
+clearHistoryBtn.addEventListener('click', ()=>{ 
+  if (confirm("Effacer l'historique des trades ?")){ 
+    trades = []; 
+    // **** AJOUT : Synchronise avec le serveur ****
+    if(window.syncUserToServer) window.syncUserToServer();
+    saveAll(); 
+    renderTradeHistory(); 
+  } 
+});
+
+/* checkPositionsAuto (avec Frais) */
+function checkPositionsAuto(){
+  const closed = [];
+  for(let i=positions.length-1;i>=0;i--){
+    const p = positions[i];
+    if (!state[p.sym]) continue;
+    
+    const price = state[p.sym].price; 
+    
+    const liq = calcLiquidation(p.entry, p.lev, p.side);
+    if ( liq !== null && ( (p.side === 'long' && price <= liq) || (p.side === 'short' && price >= liq) ) ){
+      const pnl = -p.margin; 
+      trades.push({...p, exit: price, pnl, closedAt: now(), note: 'LIQUIDATED'});
+      positions.splice(i,1);
+      log(`LIQUIDATION ${p.sym} ${p.side.toUpperCase()} at ${fmtPrice(price)} -> -${Math.abs(pnl).toFixed(2)} USDT`);
+      closed.push(p);
+      continue;
+    }
+    if (p.sl !== null && p.sl !== undefined){
+      if ((p.side === 'long' && price <= p.sl) || (p.side === 'short' && price >= p.sl)){
+        const exitPrice = p.sl;
+        const pnlGross = p.notional * (p.side==='long'?1:-1) * ((exitPrice - p.entry)/p.entry);
+        const fee = p.notional * TAKER_FEE; 
+        const pnl = pnlGross - fee;
+        user.balance += p.margin + pnl;
+        trades.push({...p, exit: exitPrice, pnl, closedAt: now(), note: `SL (Fee: ${fee.toFixed(4)})`});
+        positions.splice(i,1);
+        log(`SL HIT ${p.sym} ${p.side.toUpperCase()} at ${fmtPrice(exitPrice)} pnl ${pnl.toFixed(2)} USDT (Fee: ${fee.toFixed(4)})`);
+        closed.push(p);
+        continue;
+      }
+    }
+    if (p.tp !== null && p.tp !== undefined){
+      if ((p.side === 'long' && price >= p.tp) || (p.side === 'short' && price <= p.tp)){
+        const exitPrice = p.tp;
+        const pnlGross = p.notional * (p.side==='long'?1:-1) * ((exitPrice - p.entry)/p.entry);
+        const fee = p.notional * TAKER_FEE; 
+        const pnl = pnlGross - fee;
+        user.balance += p.margin + pnl;
+        trades.push({...p, exit: exitPrice, pnl, closedAt: now(), note: `TP (Fee: ${fee.toFixed(4)})`});
+        positions.splice(i,1);
+        log(`TP HIT ${p.sym} ${p.side.toUpperCase()} at ${fmtPrice(exitPrice)} pnl ${pnl.toFixed(2)} USDT (Fee: ${fee.toFixed(4)})`);
+        closed.push(p);
+        continue;
+      }
+    }
+  }
+  if (closed.length) { 
+    // **** AJOUT : Synchronise avec le serveur ****
+    if(window.syncUserToServer) window.syncUserToServer();
+    saveAll(); 
+    updatePositions(); 
+    updateUIBalance(); 
+    renderTradeHistory(); 
+  }
+}
+/* UI: update balances & positions */
+function updateUIBalance(){ balanceEl.textContent = user.balance===null ? '—' : Number(user.balance).toFixed(2)+' USDT'; equityEl.textContent = user.equity===null ? '—' : Number(user.equity).toFixed(2)+' USDT'; }
+
+/* updatePositions (Panneau de positions multiples) */
+function updatePositions(){
+  let totalUpnl = 0;
+  positionsPanel.innerHTML = ''; 
+  
+  if (positions.length === 0) {
+    positionsPanel.innerHTML = '<div>Aucune position ouverte.</div>';
+  }
+
+  positions.forEach(p=>{
+    if (!state[p.sym] || !state[p.sym].bid || !state[p.sym].ask) {
+       totalUpnl += 0;
+       renderPositionRow(p, 0); 
+       return;
+    }
+    
+    const st = state[p.sym];
+    const exitPrice = (p.side === 'long') ? st.bid : st.ask;
+    const direction = p.side === 'long' ? 1 : -1;
+    const pnlGross = p.notional * direction * ((exitPrice - p.entry)/p.entry);
+    const fee = p.notional * TAKER_FEE;
+    const v = pnlGross - fee; 
+    
+    totalUpnl += v;
+    renderPositionRow(p, v); 
+  });
+  
+  user.equity = user.balance + totalUpnl;
+  updateUIBalance();
+  
+  const currentPos = positions.slice().reverse().find(p=>p.sym===current);
+  if (currentPos) {
+    const liq = calcLiquidation(currentPos.entry, currentPos.lev, currentPos.side);
+    liqInfoGlobalEl.textContent = `Liq. (${current}) ≈ ${liq?fmtPrice(liq):'—'}`;
+  } else {
+    liqInfoGlobalEl.textContent = 'Liq. (symbole actuel): —';
+  }
+}
+
+/* Helper pour le panneau de positions */
+function renderPositionRow(pos, upnl) {
+    const div = document.createElement('div');
+    div.className = 'pos-row';
+    
+    const pnlPct = (pos.margin > 0) ? (upnl / pos.margin) * 100 : 0;
+    const sideClass = pos.side === 'long' ? 'side-long' : 'side-short';
+    const pnlClass = upnl >= 0 ? 'pnl-profit' : 'pnl-loss';
+
+    div.innerHTML = `
+      <div>
+        <span class="sym">${pos.sym}</span>
+        <span class="${sideClass}">${pos.side.toUpperCase()}</span>
+        (x${pos.lev})
+      </div>
+      <div style="text-align:right;">
+        <span class="${pnlClass}">${upnl.toFixed(2)} (${pnlPct.toFixed(2)}%)</span>
+        <div style="font-size:10px;">Entry: ${fmtPrice(pos.entry)}</div>
+      </div>
+    `;
+    positionsPanel.appendChild(div);
+}
+
+/* trade history render */
+function renderTradeHistory(){ tradeHistoryEl.innerHTML=''; trades.slice().reverse().forEach(t=>{ const d = document.createElement('div'); const note = t.note ? ' '+t.note : ''; d.textContent = `${new Date(t.closedAt).toLocaleString()} ${t.side.toUpperCase()} ${t.sym} pnl ${t.pnl.toFixed(2)} USDT${note}`; tradeHistoryEl.appendChild(d); }); }
+/* check windows & bindings */
+pumpBtn.addEventListener('click', ()=>{ const pct = Number(inputPercent.value) || 0; const dur = Number(inputDuration.value) || 6; doPumpManual(current, Math.abs(pct), dur); });
+dumpBtn.addEventListener('click', ()=>{ const pct = Number(inputPercent.value) || 0; const dur = Number(inputDuration.value) || 6; doPumpManual(current, -Math.abs(pct), dur); });
+holdBtn.addEventListener('click', ()=>{ toggleHold(current); });
+resetBtn.addEventListener('click', ()=>{ if (confirm('Reset this symbol history?')) resetSym(current); });
+fullBtn.addEventListener('click', ()=>{ if (!document.fullscreenElement) canvas.requestFullscreen().catch(()=>{}); else document.exitFullscreen().catch(()=>{}); });
+timeframeSel.addEventListener('change', ()=>{ chartState.offset = 0; drawChart(); });
+adminAnnounceBtn.addEventListener('click', ()=>{
+  const msg = adminAnnounceInput.value;
+  if (msg && window.sendAdminAction) {
+    window.sendAdminAction({ action: 'broadcast', message: msg });
+    log(`ADMIN: Annonce envoyée: ${msg}`);
+    adminAnnounceInput.value = '';
+  }
+});
+/* init UI */
+function updateHeader(){ 
+  const st = state[current]; 
+  if (!st) return;
+  priceNow.textContent = fmtPrice(st.price) + ' USD'; 
+  symLabel.textContent = current; 
+  const delta = (st.history && st.history.length > 0) ? ((st.price - st.history[0].v)/st.history[0].v)*100 : 0; 
+  pctChange.textContent = (delta>=0?'+':'') + delta.toFixed(2) + '%'; 
+  pctChange.style.color = delta>=0 ? '#8ef5c7' : '#ff9fa6'; 
+  lastUpdateEl.textContent = new Date().toLocaleTimeString();
+  renderTickers(); 
+}
+/* start everything */
+renderTickers(); renderTopSelect(); selectSym(current); generateOrderBook(); renderTradeHistory(); updateUIBalance(); updatePositions();
+setInterval(()=>{ saveAll(); }, 1200);
+
+/* keyboard shortcuts */
+document.addEventListener('keydown', (e)=>{ if (e.key==='p') pumpBtn.click(); if (e.key==='d') dumpBtn.click(); if (e.key==='h') holdBtn.click(); if (e.key==='r') resetBtn.click(); });
+/* final initial draw */
+updateHeader(); drawChart(); generateOrderBook(); renderTradeHistory(); updateUIBalance();
+</script>
+
+<style>
+#matrixAuthModal {
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%) scale(1);
+  background: linear-gradient(180deg, rgba(0,20,10,0.85), rgba(0,10,5,0.85));
+  border: 1px solid rgba(0,255,150,0.06);
+  box-shadow: 0 20px 60px rgba(0,255,150,0.02);
+  padding:18px; z-index:9999; border-radius:10px; width:360px; font-family: ui-monospace, "Courier New", monospace;
+  color: var(--neon);
+  backdrop-filter: blur(4px);
+}
+#matrixAuthModal h3{ margin:0 0 8px 0; color:var(--neon-2); font-weight:900 }
+#matrixAuthModal input{ width:100%; box-sizing: border-box; padding:8px; margin:6px 0; border-radius:6px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--neon); }
+#matrixAuthModal .authRow{ display:flex; gap:8px; justify-content:space-between; }
+#matrixAuthModal .btn{ padding:8px 10px; border-radius:6px; cursor:pointer; font-weight:900; border:none; }
+#matrixAuthModal .btn.green{ background:linear-gradient(90deg,#00c57a,#00ff99); color:#012 }
+#matrixAuthModal .btn.red{ background:linear-gradient(90deg,#ff7b80,#ff4964); color:#120000 }
+#matrixAuthModal .small{ font-size:12px; color:var(--muted); margin-top:6px; }
+#matrixAuthBackdrop{ position:fixed; left:0; top:0; right:0; bottom:0; background: rgba(0,0,0,0.6); z-index:9998; }
+</style>
+
+<div id="matrixAuthBackdrop" style="display:none"></div>
+<div id="matrixAuthModal" style="display:none">
+
+  <div id="matrixAuthWelcome" class="auth-content">
+    <div class="tag" style="background:var(--neon); color:var(--bg); padding: 6px 10px; font-size:14px; margin-bottom: 15px; display:inline-block;">CRYPTO LAB$</div>
+    <h4 style="color:var(--text); margin-top:0; font-size:18px;">WELCOME TO CRYPTO LAB$</h4>
+    <p class="small" style="color:var(--text); opacity:0.8; line-height:1.5; font-size: 13px;">
+      Crypto Lab$ est un simulateur de marché financier. 
+	  Nous sommes décentralisé et axé sur les crypto-monnaies a prix réel.
+	  </p>
+	  <p class="small" style="color:var(--text); opacity:0.8; line-height:1.5; font-size: 13px;">
+	  Le marché sur Crypto Lab$ est unique, non manipulable, et n'est donc biensur pas le même que celui officiel.
+	  Pas de BTC-D, pas de manipulation, chaque coin vivra comme il doit vivre.
+	  </p>
+	  <p class="small" style="color:var(--text); opacity:0.8; line-height:1.5; font-size: 13px;">
+	  La volatilité est présente sur Crypto Lab$.
+	  </p>
+    </p>
+    <div style="height:10px;"></div>
+    <button id="matrixGoToSignupBtn" class="btn green" style="width:100%; box-sizing: border-box;">Commencer (S'inscrire)</button>
+    <div style="height:8px;"></div>
+    <a href="#" id="matrixGoToLoginLink" class="auth-link">J'ai déjà un compte</a>
+  </div>
+  
+  <div id="matrixAuthForm" class="auth-content" style="display:none;">
+    <h3 id="matrixAuthTitle" style="margin-top:0;">CONNEXION</h3>
+    <input id="matrixAuthUser" placeholder="Nom d'utilisateur" autocomplete="username"/>
+    <input id="matrixAuthPass" placeholder="Mot de passe" type="password" autocomplete="current-password"/>
+    <div style="height:6px;"></div>
+    <div class="authRow" style="display: block;"> <button id="matrixLoginBtn" class="btn green" style="width:100%; box-sizing: border-box;">Se connecter</button>
+      
+      <button id="matrixSignupBtn" class="btn red" style="display:none; width:100%; box-sizing: border-box; margin-top: 8px;">Créer le compte</button>
+    
+    </div>
+    <div id="matrixAuthMsg" class="small" style="margin-top:8px"></div>
+    <div style="height:8px;"></div>
+    <a href="#" id="matrixBackToWelcome" class="auth-link">‹ Retour à l'accueil</a>
+  </div>
+</div>
+<script>
+(function(){
+  try {
+    if (typeof step === 'function') {
+      console.log('Boucle locale "step" désactivée. Le serveur pilote le marché.');
+      _orig_step = step;
+      step = function(){ /* Le marché est piloté par le serveur; step local désactivé */ };
+    }
+  } catch(e){ console.warn('Could not override step:', e); }
+
+  const host = location.host;
+  const proto = (location.protocol === 'https:') ? 'wss' : 'ws';
+  const wsUrl = proto + '://' + host;
+  let ws = null;
+  let reconnectTimeout = 1500;
+
+  const authModal = document.getElementById('matrixAuthModal');
+  const authBackdrop = document.getElementById('matrixAuthBackdrop');
+  const authUser = document.getElementById('matrixAuthUser');
+  const authPass = document.getElementById('matrixAuthPass');
+  const authMsg = document.getElementById('matrixAuthMsg');
+  const loginBtn = document.getElementById('matrixLoginBtn');
+  const signupBtn = document.getElementById('matrixSignupBtn');
+  const userInfo = document.getElementById('userInfo');
+  const usernameLabel = document.getElementById('usernameLabel');
+  const logoutBtn = document.getElementById('logoutBtn');
+  
+  // ▼▼▼ AJOUT DES NOUVELLES VARIABLES JS ▼▼▼
+  const authWelcome = document.getElementById('matrixAuthWelcome');
+  const authForm = document.getElementById('matrixAuthForm');
+  const authTitle = document.getElementById('matrixAuthTitle');
+  const goToLoginLink = document.getElementById('matrixGoToLoginLink');
+  const goToSignupBtn = document.getElementById('matrixGoToSignupBtn');
+  const backToWelcomeLink = document.getElementById('matrixBackToWelcome');
+  // ▲▲▲ FIN DES AJOUTS ▲▲▲
+  
+  // ▼▼▼ FONCTION showAuth MODIFIÉE ▼▼▼
+  function showAuth(show){
+    if (show) {
+      authBackdrop.style.display = 'block';
+      authModal.style.display = 'block';
+      authWelcome.style.display = 'block'; // Affiche l'accueil par défaut
+      authForm.style.display = 'none';    // Cache le formulaire
+      setAuthMsg(''); // Vide les anciens messages d'erreur
+    } else {
+      authBackdrop.style.display = 'none';
+      authModal.style.display = 'none';
+    }
+  }
+  // ▲▲▲ FIN DE LA MODIFICATION ▲▲▲
+
+  // ▼▼▼ AJOUT DES NOUVEAUX EVENT LISTENERS ▼▼▼
+  
+  // Clique sur "J'ai déjà un compte"
+  goToLoginLink.addEventListener('click', function(e) {
+    e.preventDefault();
+    authWelcome.style.display = 'none';
+    authForm.style.display = 'block';
+    
+    authTitle.textContent = 'CONNEXION';
+    loginBtn.style.display = 'block';   // Affiche le bouton Login
+    signupBtn.style.display = 'none'; // Cache le bouton Signup
+    setAuthMsg('');
+  });
+
+  // Clique sur "Commencer (S'inscrire)"
+  goToSignupBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    authWelcome.style.display = 'none';
+    authForm.style.display = 'block';
+    
+    authTitle.textContent = 'CRÉER UN COMPTE';
+    loginBtn.style.display = 'none';    // Cache le bouton Login
+    signupBtn.style.display = 'block';  // Affiche le bouton Signup
+    setAuthMsg('Crée un compte pour sauvegarder ta progression.');
+  });
+
+  // Clique sur "Retour à l'accueil"
+  backToWelcomeLink.addEventListener('click', function(e) {
+    e.preventDefault();
+    authWelcome.style.display = 'block';
+    authForm.style.display = 'none';
+    setAuthMsg('');
+  });
+  // ▲▲▲ FIN DES AJOUTS ▲▲▲
+
+  function setAuthMsg(t){ authMsg.textContent = t || ''; }
+
+  function connect(){
+    try {
+      ws = new WebSocket(wsUrl);
+    } catch(e){
+      console.error('WS connect fail', e);
+      return setTimeout(connect, reconnectTimeout);
+    }
+    ws.onopen = function(){ console.log('WS open', wsUrl); setAuthMsg('Connexion au serveur…'); };
+    ws.onclose = function(){ console.log('WS closed, reconnecting'); setTimeout(connect, reconnectTimeout); };
+    ws.onerror = function(e){ console.warn('WS error', e); };
+
+    ws.onmessage = function(ev){
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch(e){ console.warn('bad msg', ev.data); return; }
+      
+      const t = Date.now();
+      
+      if (msg.type === 'market_init'){
+        const data = msg.data || {};
+        console.log('MARKET INIT: Réinitialisation de l\'historique local.');
+        
+        for (const k in data){ 
+          const marketData = data[k]; // { price, bid, ask, history }
+          
+          // **** MODIFIÉ : Charge l'historique du serveur ****
+          state[k] = { 
+            ...(state[k] || {}), 
+            price: marketData.price, 
+            bid: marketData.bid,
+            ask: marketData.ask,
+            base: marketData.price, 
+            // Charge l'historique complet, ou crée un point de départ si vide
+            history: marketData.history && marketData.history.length > 0 ? marketData.history : [{ t: t, v: marketData.price }]
+          };
+        }
+        try { 
+          saveAll(); updateHeader(); drawChart(); generateOrderBook(); updatePositions(); 
+        } catch(e){ console.warn(e); }
+
+      } else if (msg.type === 'market_update'){
+        const data = msg.data || {};
+        for (const k in data){ 
+          try {
+            const marketData = data[k]; // { price, bid, ask, history }
+            
+            // **** MODIFIÉ : Récupère l'historique complet (au cas où) ****
+            // (Note: market_update n'envoie que le dernier tick, mais l'init envoie tout)
+            
+            if (!state[k]) {
+              state[k] = { 
+                price: marketData.price, 
+                bid: marketData.bid,
+                ask: marketData.ask,
+                base: marketData.price, 
+                // L'historique devrait déjà être là depuis 'market_init'
+                history: marketData.history || [{ t: t, v: marketData.price }], 
+                activePump:null, pump:0, hold:false
+              };
+            } else {
+              state[k].price = marketData.price;
+              state[k].bid = marketData.bid;
+              state[k].ask = marketData.ask;
+              
+              // **** MODIFIÉ : Ajoute seulement le dernier tick à l'historique ****
+              // (Le serveur gère l'historique complet, le client ajoute juste le nouveau point)
+              state[k].history.push({ t: t, v: marketData.price });
+            }
+            
+            // Le client cap aussi son historique (sécurité)
+            if (state[k].history.length > 20000) {
+               state[k].history.splice(0, state[k].history.length - 20000);
+            }
+
+          } catch(e){ console.warn('apply market fail', e); }
+        }
+        try { 
+          updateHeader(); 
+          drawChart(); 
+          generateOrderBook(); 
+          updatePositions(); 
+          checkPositionsAuto();
+        } catch(e){ console.warn(e); }
+
+      } else if (msg.type === 'login_result' || msg.type === 'signup_result'){
+        if (msg.data && msg.data.ok){
+          localStorage.setItem('crypto_lab_token', msg.data.token || '');
+          if (msg.data.user){
+            user = user || {};
+            user.username = msg.data.user.username;
+            user.balance = msg.data.user.balance;
+            user.equity = msg.data.user.equity || msg.data.user.balance;
+            // **** MODIFIÉ : Charge les positions/trades du serveur ****
+            positions = msg.data.user.positions || [];
+            trades = msg.data.user.trades || [];
+            user.isAdmin = msg.data.user.isAdmin || false; 
+          }
+          setAuthMsg('Connecté ✓');
+          setTimeout(()=>{ 
+            showAuth(false); 
+            try { 
+              updateUIAfterLogin(); 
+              renderTradeHistory();
+              // **** AJOUT : Met à jour les positions chargées ****
+              updatePositions();
+            } catch(e){} 
+          }, 500);
+        } else {
+          setAuthMsg(msg.data && msg.data.msg ? msg.data.msg : 'Erreur');
+        }
+      } else if (msg.type === 'user_data'){
+        if (msg.data && msg.data.ok && msg.data.user){
+          // **** MODIFIÉ : Charge TOUT de l'utilisateur (solde, positions, trades) ****
+          user = msg.data.user;
+          positions = msg.data.user.positions || [];
+          trades = msg.data.user.trades || [];
+          localStorage.setItem('crypto_lab_token', msg.data.user.token || '');
+          setAuthMsg('Utilisateur chargé ✓');
+          setTimeout(()=>{ 
+            showAuth(false); 
+            try { 
+              updateUIAfterLogin(); 
+              renderTradeHistory();
+              // **** AJOUT : Met à jour les positions chargées ****
+              updatePositions();
+            } catch(e){} 
+          }, 400);
+        } else {
+          localStorage.removeItem('crypto_lab_token');
+          showAuth(true);
+          setAuthMsg('Session expirée. Reconnecte-toi.');
+        }
+      
+      } else if (msg.type === 'leaderboard_update'){
+        try {
+          const lbPanel = document.getElementById('leaderboardPanel');
+          if (lbPanel) {
+            lbPanel.innerHTML = '';
+            msg.data.forEach((u, index) => {
+              const div = document.createElement('div');
+              div.style.padding = '2px 0';
+              div.innerHTML = `<b>#${index+1}</b> ${u.username} <span style="color:var(--neon); float:right;">${Number(u.balance).toFixed(2)}</span>`;
+              lbPanel.appendChild(div);
+            });
+          }
+        } catch(e) {}
+      
+      } else if (msg.type === 'admin_announcement'){
+        if (msg.data && msg.data.message) {
+          popup(`📣 ANNONCE: ${msg.data.message}`);
+          log(`[ANNONCE] ${msg.data.message}`);
+        }
+      }
+    };
+  } // <-- Fin de la fonction connect()
+
+  // (Gère 'broadcast' et 'market_action')
+  window.sendAdminAction = function(payload) {
+    const token = localStorage.getItem('crypto_lab_token');
+    if (!token) {
+      log('Erreur: Non connecté (token manquant) pour action admin.');
+      return;
+    }
+    if (!ws || ws.readyState !== 1) {
+      log('Erreur: Connexion serveur indisponible.');
+      return;
+    }
+    
+    let message;
+    if (payload.action === 'broadcast') {
+      message = {
+        type: "admin_broadcast",
+        token: token,
+        message: payload.message 
+      };
+    } else {
+      message = {
+        type: "admin_market_action",
+        token: token,
+        payload: payload 
+      };
+    }
+    ws.send(JSON.stringify(message));
+  }
+
+  // **** NOUVEAU : Fonction de synchronisation du client vers le serveur ****
+  function syncUserToServer() {
+    if (!ws || ws.readyState !== 1 || !user || !user.username) {
+      // Pas connecté ou utilisateur pas chargé
+      return; 
+    }
+    
+    // Crée un payload de l'état actuel du client
+    const payload = {
+        username: user.username,
+        token: user.token, // Le token est dans 'user'
+        balance: user.balance,
+        positions: positions, // 'positions' est global au script principal
+        trades: trades,       // 'trades' est global au script principal
+        isAdmin: user.isAdmin
+    };
+    
+    ws.send(JSON.stringify({
+      type: "update_user",
+      user: payload 
+    }));
+    // log('User state synced to server.'); // Décommente pour débugger
+  }
+  // Expose la fonction de synchro au script principal
+  window.syncUserToServer = syncUserToServer;
+  // *************************************************************
+
+  function sendAuth(type, username, password){
+    if (!ws || ws.readyState !== 1) { setAuthMsg('Connexion serveur indisponible'); return; }
+    ws.send(JSON.stringify({ type: type, username: username, password: password }));
+  }
+  
+  function doLogout() {
+    localStorage.removeItem('crypto_lab_token');
+    user = {};
+    positions = [];
+    trades = [];
+    location.reload(); 
+  }
+
+  loginBtn.addEventListener('click', function(){
+    const u = authUser.value.trim(); const p = authPass.value;
+    if (!u || !p) return setAuthMsg('Remplis user & pass');
+    sendAuth('login', u, p);
+    setAuthMsg('Authentification en cours…');
+  });
+  signupBtn.addEventListener('click', function(){
+    const u = authUser.value.trim(); const p = authPass.value;
+    if (!u || !p) return setAuthMsg('Remplis user & pass');
+    sendAuth('signup', u, p);
+    setAuthMsg('Création en cours…');
+  });
+  logoutBtn.addEventListener('click', function(e){
+    e.preventDefault();
+    doLogout();
+  });
+
+  function tryTokenLogin(){
+    const token = localStorage.getItem('crypto_lab_token');
+    if (!token) {
+      showAuth(true);
+      // ▼▼▼ MODIFIÉ : Message par défaut ▼▼▼
+      // setAuthMsg('Connecte-toi pour sauvegarder ta progression.');
+      // (showAuth s'en occupe maintenant)
+      // ▲▲▲ FIN DE LA MODIFICATION ▲▲▲
+      return;
+    }
+    
+    const timer = setInterval(()=>{
+      if (ws && ws.readyState === 1){
+        ws.send(JSON.stringify({ type: 'get_user', token: token }));
+        clearInterval(timer);
+      }
+    }, 300);
+    showAuth(true);
+    setAuthMsg('Vérification de la session...');
+  }
+
+  // (Modifié pour l'admin)
+  function updateUIAfterLogin(){
+    try {
+      if (user && user.username){
+        if (window.updateUIBalance) window.updateUIBalance();
+        if (userInfo && usernameLabel) {
+          userInfo.style.display = 'flex';
+          usernameLabel.textContent = user.username;
+        }
+
+        const adminControls = document.getElementById('adminControls');
+        if (user.isAdmin && adminControls) {
+            adminControls.style.display = 'flex';
+            log('Mode Admin activé. Contrôles du marché visibles.');
+        } else if (adminControls) {
+            adminControls.style.display = 'none';
+        }
+      }
+    } catch(e){ console.warn(e); }
+  }
+
+  connect();
+  setTimeout(tryTokenLogin, 700);
+
+})();
+</script>
+</body>
+</html>
